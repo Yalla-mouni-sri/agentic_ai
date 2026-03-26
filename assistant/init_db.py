@@ -55,17 +55,19 @@ def init_db():
         ('machine learning', '004'),
         ('deep learning', '005'),
         ('marketing management', '006'),
-        ('soft skills', '007')
+        ('soft skills', '007'),
+        ('Data structures and algorithms', '008')
     ]
     cursor.executemany('INSERT OR IGNORE INTO subjects_table VALUES (?, ?)', subjects_data)
 
     # Insert Faculty
     faculty_data = [
-        ('Dr.A.Radha Krishna', '6478347763', 'Head of the AIML dept', '005', 'Hyderabad'),
-        ('Mrs.L.Yamuna', '9876523456', 'Assistant professor of aiml dept', '001', 'Bangalore'),
-        ('Mrs.G.V.Rajeswari', '7654323456', 'Assistant professor of aiml dept', '004', 'Chennai'),
-        ('Mr. Janardhan rao', '8765434567', 'Training and placement officer', '007', 'Pune'),
-        ('Mrs. Teja sir', '9876545678', 'Assistant professoor of aiml dept', '002', 'Hyderabad')
+        ('Dr.A.Radha Krishna', '9440614466', 'Head of the AIML dept', '005', 'Kakinada'),
+        ('Mrs.L.Yamuna', '8519997240', 'Assistant professor of aiml dept', '001', 'Rajahmundry'),
+        ('Mrs.G.V.Rajeswari', '8142767655', 'Assistant professor of aiml dept', '004', 'Chennai'),
+        ('Mr. Janardhan rao', '9951754388', 'Training and placement officer', '008', 'Pune'),
+        ('Mrs. Teja sri', '9876545678', 'Assistant professoor of aiml dept', '002', 'Hyderabad'),
+        ('Mrs.Srujana Jyoti', '9347277603', 'Assistant professor of aiml dept', '003', 'Kakinada'),
     ]
     cursor.executemany('INSERT OR IGNORE INTO faculty_table VALUES (?, ?, ?, ?, ?)', faculty_data)
 

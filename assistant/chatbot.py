@@ -21,6 +21,29 @@ DB_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'db.sqlite3')
 # -------------------------------------------------------
 # 1. Database Functions
 # -------------------------------------------------------
+def update_student_cgpa(rollno: str, new_cgpa: float):
+    """Update a student's CGPA by their roll number."""
+    conn = sqlite3.connect(DB_PATH)
+    cursor = conn.cursor()
+    cursor.execute("UPDATE students_table SET cgpa = ? WHERE rollno = UPPER(?)", (new_cgpa, rollno))
+    changes = conn.total_changes
+    conn.commit()
+    conn.close()
+    return {"status": "success", "rows_updated": changes} if changes > 0 else {"error": "Student not found"}
+
+def get_class_statistics():
+    """Calculate average CGPA and total backlogs across the whole college."""
+    conn = sqlite3.connect(DB_PATH)
+    cursor = conn.cursor()
+    cursor.execute("SELECT AVG(cgpa), SUM(activebacklogs), COUNT(*) FROM students_table")
+    avg_cgpa, total_backlogs, total_students = cursor.fetchone()
+    conn.close()
+    return {
+        "average_cgpa": round(avg_cgpa, 2),
+        "total_backlogs": total_backlogs,
+        "total_students": total_students
+    }
+
 
 def get_student_details(rollno: str):
     conn = sqlite3.connect(DB_PATH)
@@ -74,6 +97,50 @@ def get_faculty_by_subject(subject_code: str):
     return [{"name": row[0], "location": row[1]} for row in rows]
 
 
+def get_all_faculty():
+    """Return all faculty members with their full details."""
+    conn = sqlite3.connect(DB_PATH)
+    cursor = conn.cursor()
+    cursor.execute("""
+        SELECT f.names, f.phonenumber, f.designation, f.location, f.dealingsubjectcode, s.subject_name
+        FROM faculty_table f
+        LEFT JOIN subjects_table s ON f.dealingsubjectcode = s.subject_code
+    """)
+    rows = cursor.fetchall()
+    conn.close()
+    return [
+        {
+            "name": r[0], "phone": r[1], "designation": r[2],
+            "location": r[3], "subject_code": r[4], "subject_name": r[5]
+        }
+        for r in rows
+    ]
+
+
+def search_faculty_by_keyword(keyword: str):
+    """Search faculty by name or designation keyword (case-insensitive partial match)."""
+    conn = sqlite3.connect(DB_PATH)
+    cursor = conn.cursor()
+    pattern = f"%{keyword}%"
+    cursor.execute("""
+        SELECT f.names, f.phonenumber, f.designation, f.location, f.dealingsubjectcode, s.subject_name
+        FROM faculty_table f
+        LEFT JOIN subjects_table s ON f.dealingsubjectcode = s.subject_code
+        WHERE LOWER(f.names) LIKE LOWER(?) OR LOWER(f.designation) LIKE LOWER(?)
+    """, (pattern, pattern))
+    rows = cursor.fetchall()
+    conn.close()
+    if not rows:
+        return {"message": f"No faculty found matching '{keyword}'"}
+    return [
+        {
+            "name": r[0], "phone": r[1], "designation": r[2],
+            "location": r[3], "subject_code": r[4], "subject_name": r[5]
+        }
+        for r in rows
+    ]
+
+
 def get_students_by_section(section: str):
     conn = sqlite3.connect(DB_PATH)
     cursor = conn.cursor()
@@ -125,6 +192,10 @@ def handle_tool_call(tool_name: str, arguments: dict):
         return get_students_by_section(arguments.get("section"))
     elif tool_name == "get_weather":
         return get_weather(arguments.get("city"))
+    elif tool_name == "get_all_faculty":
+        return get_all_faculty()
+    elif tool_name == "search_faculty_by_keyword":
+        return search_faculty_by_keyword(arguments.get("keyword"))
     else:
         return {"error": f"Unknown tool: {tool_name}"}
 
@@ -132,6 +203,27 @@ def handle_tool_call(tool_name: str, arguments: dict):
 # -------------------------------------------------------
 # 3. Tool Declarations for Gemini
 # -------------------------------------------------------
+
+
+fn_update_student_cgpa = FunctionDeclaration(
+    name="update_student_cgpa",
+    description="Update the CGPA of an existing student.",
+    parameters={
+        "type": "OBJECT",
+        "properties": {
+            "rollno": {"type": "STRING", "description": "Student roll number"},
+            "new_cgpa": {"type": "NUMBER", "description": "The new CGPA value (e.g., 9.2)"}
+        },
+        "required": ["rollno", "new_cgpa"]
+    }
+)
+
+fn_get_class_statistics = FunctionDeclaration(
+    name="get_class_statistics",
+    description="Get overall academic statistics like average CGPA and total backlog count.",
+    parameters={"type": "OBJECT", "properties": {}}
+)
+
 
 fn_get_student_details = FunctionDeclaration(
     name="get_student_details",
@@ -214,6 +306,34 @@ fn_get_weather = FunctionDeclaration(
     }
 )
 
+fn_get_all_faculty = FunctionDeclaration(
+    name="get_all_faculty",
+    description="Get complete list of all faculty members with their name, phone, designation, location, and subject they teach.",
+    parameters={
+        "type": "OBJECT",
+        "properties": {}
+    }
+)
+
+fn_search_faculty_by_keyword = FunctionDeclaration(
+    name="search_faculty_by_keyword",
+    description=(
+        "Search for faculty by name or designation keyword. "
+        "Use this when the user asks about 'head of department', 'head of aiml', a specific teacher's name, "
+        "or any faculty role/title. Supports partial, case-insensitive matching."
+    ),
+    parameters={
+        "type": "OBJECT",
+        "properties": {
+            "keyword": {
+                "type": "STRING",
+                "description": "Name or designation keyword to search for, e.g. 'head', 'Radha', 'placement officer'"
+            }
+        },
+        "required": ["keyword"]
+    }
+)
+
 student_tools = Tool(function_declarations=[
     fn_get_student_details,
     fn_check_placement_eligibility,
@@ -221,7 +341,9 @@ student_tools = Tool(function_declarations=[
     fn_get_subjects_list,
     fn_get_faculty_by_subject,
     fn_get_students_by_section,
-    fn_get_weather
+    fn_get_weather,
+    fn_get_all_faculty,
+    fn_search_faculty_by_keyword
 ])
 
 # Initialize Gemini model with tools
